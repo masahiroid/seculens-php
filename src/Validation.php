@@ -15,7 +15,8 @@ final class Validation
             $name = in_array($version, ['1.1','1.2'], true) ? "report-$version.schema.json" : 'report-1.3.schema.json';
         }
         elseif ($kind === 'waivers') { $name = 'waivers-1.0.schema.json'; }
-        elseif ($kind !== 'sbom') { throw new \InvalidArgumentException('Kind must be sbom, report or waivers'); }
+        elseif ($kind === 'diff') { $name = 'diff-1.0.schema.json'; }
+        elseif ($kind !== 'sbom') { throw new \InvalidArgumentException('Kind must be sbom, report, waivers or diff'); }
         elseif ($data instanceof \stdClass && ($data->bomFormat ?? null) === 'CycloneDX' && in_array($data->specVersion ?? null, ['1.4','1.5','1.6','1.7'], true)) {
             $name = 'bom-'.$data->specVersion.'.schema.json';
         } elseif ($data instanceof \stdClass && in_array($data->spdxVersion ?? null, ['SPDX-2.2','SPDX-2.3'], true)) {

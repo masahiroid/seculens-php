@@ -33,7 +33,7 @@ final class Cli
         $app->add($sbom);
         $validation=new Command('validate'); $validation->setDescription('Validate SBOM or report JSON offline');
         $validation->addArgument('file',InputArgument::REQUIRED,'JSON file');
-        $validation->addOption('kind',null,InputOption::VALUE_REQUIRED,'sbom / report / waivers','sbom');
+        $validation->addOption('kind',null,InputOption::VALUE_REQUIRED,'sbom / report / waivers / diff','sbom');
         $validation->setCode(static fn(InputInterface $in,OutputInterface $out): int => self::guard($out,static function() use($in,$out): int {
             $data=json_decode(Json::read($in->getArgument('file')),false,128,JSON_THROW_ON_ERROR);
             $result=Validation::validate($data,$in->getOption('kind'));
@@ -41,6 +41,22 @@ final class Cli
             return $result['valid']?0:2;
         }));
         $app->add($validation);
+        $diff=new Command('diff'); $diff->setDescription('Compare the findings of a baseline report.json with a current report.json');
+        $diff->addArgument('baseline',InputArgument::REQUIRED,'Earlier report.json')->addArgument('current',InputArgument::REQUIRED,'Later report.json');
+        $diff->addOption('output','o',InputOption::VALUE_REQUIRED,'Write the diff JSON to a file');
+        $diff->addOption('fail-on-new',null,InputOption::VALUE_NONE,'Exit 1 for new affected vulnerabilities, denied licenses or security candidates');
+        $diff->setCode(static fn(InputInterface $in,OutputInterface $out): int => self::guard($out,static function() use($in,$out): int {
+            $result=Diff::reports(Diff::readReport($in->getArgument('baseline')),Diff::readReport($in->getArgument('current')));
+            $text=Json::encode($result,true)."\n";
+            $file=$in->getOption('output');
+            if ($file!==null) {
+                Json::write($file,$text); chmod($file,0600);
+                $s=$result['summary'];
+                $out->writeln(OutputFormatter::escape("{$s['new']} new; {$s['resolved']} resolved; {$s['changed']} changed; {$s['unchanged']} unchanged. Diff: $file"));
+            } else { $out->write(OutputFormatter::escape($text),false,OutputInterface::OUTPUT_RAW); }
+            return $in->getOption('fail-on-new') && Diff::failingNew($result)!==[]?1:0;
+        }));
+        $app->add($diff);
         $mcp=new Command('mcp'); $mcp->setDescription('Start the SecuLens Model Context Protocol (MCP) stdio server');
         $mcp->setCode(static function(InputInterface $in,OutputInterface $out): int {
             Mcp::runServer();

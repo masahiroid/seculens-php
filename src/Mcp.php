@@ -70,6 +70,18 @@ final class Mcp
                 'required' => ['sbomPath', 'outputDir'],
             ],
         ],
+        [
+            'name' => 'seculens_diff',
+            'description' => 'Compare the findings of a baseline report.json with a current report.json (new, resolved, changed, unchanged)',
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => [
+                    'baselinePath' => ['type' => 'string', 'description' => 'Path to the earlier SecuLens report.json'],
+                    'currentPath' => ['type' => 'string', 'description' => 'Path to the later SecuLens report.json'],
+                ],
+                'required' => ['baselinePath', 'currentPath'],
+            ],
+        ],
     ];
 
     public static function handleRequest(array $request): ?array
@@ -85,7 +97,7 @@ final class Mcp
                 'result' => [
                     'protocolVersion' => '2024-11-05',
                     'capabilities' => ['tools' => new \stdClass()],
-                    'serverInfo' => ['name' => 'seculens-php', 'version' => '1.7.0'],
+                    'serverInfo' => ['name' => 'seculens-php', 'version' => '1.8.0'],
                 ],
             ];
         }
@@ -187,6 +199,8 @@ final class Mcp
                         'reportDocx' => realpath($docxPath) ?: $docxPath,
                         'findingsCount' => count($res['report']['findings']),
                     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+                } elseif ($name === 'seculens_diff') {
+                    $contentText = Json::encode(Diff::reports(Diff::readReport((string)($args['baselinePath'] ?? '')), Diff::readReport((string)($args['currentPath'] ?? ''))), true);
                 } else {
                     return [
                         'jsonrpc' => '2.0',
