@@ -35,6 +35,8 @@ final class WordReport
         'Packagist matching follows Composer version normalization (up to four numeric parts and dev/alpha/beta/RC/stable/patch stability); branch versions such as dev-main or 1.x-dev are unassessed.'=>'PackagistはComposerのバージョン正規化（最大4桁の数値とdev/alpha/beta/RC/stable/patchの安定度）に従って照合します。dev-mainや1.x-devなどのブランチ指定は未判定になります。',
         'Waivers record customer-approved decisions that SecuLens does not verify; waived findings remain in the report and are excluded only from exit codes.'=>'適用除外（waiver）は顧客が承認した判断を記録したもので、SecuLensはその内容を検証しません。適用除外した指摘は報告書に残り、終了コードの判定からのみ除外されます。',
         'Remediate the finding or renew the waiver after a new review.'=>'指摘に対応するか、再審査のうえ適用除外を更新してください。',
+        'Reviewer notes are supplied commentary that SecuLens does not verify.'=>'レビュアーノートは提供されたコメントであり、SecuLensはその内容を検証しません。',
+        'Remove the note, or correct its ruleId or subject.'=>'ノートを削除するか、ruleIdまたはsubjectを修正してください。',
         'Remove the waiver, or correct its ruleId or subject.'=>'適用除外を削除するか、ruleIdまたはsubjectを修正してください。',
         'Review the advisory references for a fixed version and validate the upgrade.'=>'参照先で修正済みバージョンを確認し、更新後の動作を検証してください。',
         'Review the call and trace untrusted input before deciding whether it is exploitable.'=>'処理と外部入力の経路を確認し、実際の悪用可能性を判断してください。',
@@ -52,17 +54,21 @@ final class WordReport
         return $this->ja ? (['affected'=>'脆弱性該当','matched'=>'脆弱性該当','no-match'=>'照合なし','unassessed'=>'未判定','review'=>'要確認','denied'=>'ポリシー違反'][$s] ?? $s) : $s;
     }
     public static function reportId(array $r): string { return 'SL-'.strtoupper(substr(hash('sha256', $r['sbomSha256'].'|'.$r['database']['sha256'].'|'.$r['createdAt']), 0, 12)); }
-    public static function write(array $report, string $path, string $language = 'en', string $style = 'standard', string $issuer = ''): void
+    /** $options may hold template values: title, introduction, closing and includeComponents. */
+    public static function write(array $report, string $path, string $language = 'en', string $style = 'standard', string $issuer = '', array $options = []): void
     {
         if (!in_array($language, ['en','ja'], true) || !in_array($style, ['standard','customer'], true)) { throw new \InvalidArgumentException('Invalid report language or style'); }
         $vendor = dirname((new \ReflectionClass(PhpWord::class))->getFileName()).DIRECTORY_SEPARATOR;
         // phpword 1.4 indexes arrays with null styles, which PHP 8.5 deprecates; keep that vendor noise off the CLI.
         set_error_handler(static fn(int $no, string $msg, string $file): bool => str_starts_with($file, $vendor), E_DEPRECATED);
-        try { (new self($language === 'ja'))->build($report, $path, $style === 'customer', $issuer); }
+        try { (new self($language === 'ja'))->build($report, $path, $style === 'customer', $issuer, $options); }
         finally { restore_error_handler(); }
     }
-    private function build(array $r, string $path, bool $customer, string $issuer): void
+    private function build(array $r, string $path, bool $customer, string $issuer, array $options): void
     {
+        $title = ($options['title'] ?? '') !== '' ? $options['title'] : null;
+        $introduction = ($options['introduction'] ?? '') !== '' ? $options['introduction'] : null;
+        $includeComponents = ($options['includeComponents'] ?? true) !== false;
         Settings::setOutputEscapingEnabled(true);
         $word = new PhpWord(); $font = $this->ja ? 'Noto Sans JP' : 'Arial';
         $word->setDefaultFontName($font); $word->setDefaultFontSize(10.5);
@@ -72,7 +78,7 @@ final class WordReport
         $word->addTitleStyle(2, ['name'=>$font,'size'=>11.5,'bold'=>true,'color'=>'000000'], ['spaceBefore'=>160,'spaceAfter'=>80,'keepNext'=>true]);
         $word->addParagraphStyle('SectionHeading', ['basedOn'=>'Heading1','outlineLevel'=>0,'pageBreakBefore'=>true,'keepNext'=>true,'spaceBefore'=>180,'spaceAfter'=>140]);
         $word->getDocInfo()->setCreator($issuer ?: 'SecuLens');
-        $word->getDocInfo()->setTitle('Software Security Assessment Report');
+        $word->getDocInfo()->setTitle($title ?? 'Software Security Assessment Report');
         $word->getSettings()->setThemeFontLang(new \PhpOffice\PhpWord\Style\Language($this->ja ? 'ja-JP' : 'en-US'));
         $page = ['pageSizeW'=>11906,'pageSizeH'=>16838,'marginTop'=>1134,'marginBottom'=>1134,'marginLeft'=>1134,'marginRight'=>1134,'headerHeight'=>400,'footerHeight'=>500];
         $s = $word->addSection($page);
@@ -80,7 +86,7 @@ final class WordReport
         usort($findings, static fn(array $a, array $b): int => [array_search($a['category'], array_keys(self::CATEGORIES), true),$a['priority']['level'] ?? 'P9',array_search($a['severity']['level'] ?? 'unknown', Severity::LEVELS, true),$a['subject'],$a['ruleId'],$a['line'] ?? 0] <=> [array_search($b['category'], array_keys(self::CATEGORIES), true),$b['priority']['level'] ?? 'P9',array_search($b['severity']['level'] ?? 'unknown', Severity::LEVELS, true),$b['subject'],$b['ruleId'],$b['line'] ?? 0]);
         if ($customer) {
             $s->addText('SecuLens', ['size'=>28,'bold'=>true,'color'=>'000000'], ['spaceBefore'=>1400,'spaceAfter'=>280]);
-            $s->addTitle($this->t('Software Security Assessment Report','ソフトウェアセキュリティ評価報告書'), 0);
+            $s->addTitle($title ?? $this->t('Software Security Assessment Report','ソフトウェアセキュリティ評価報告書'), 0);
             $s->addText($this->t('Vulnerability and license assessment with code review','脆弱性とライセンスの評価およびコード確認'));
             $s->addText($r['customer'].$this->t('',' 御中'), ['bold'=>true], ['spaceBefore'=>700,'spaceAfter'=>180]);
             foreach ([$this->t('Target','検査対象')=>$r['target'],$this->t('Assessment time','検査日時')=>$r['createdAt'],$this->t('Report ID','報告書ID')=>self::reportId($r)] as $label=>$value) { $s->addText($label.'  '.$value); }
@@ -88,14 +94,16 @@ final class WordReport
             $s->addText('SecuLens '.$r['tool']['version']);
             $s->addText($this->t('This report summarizes advisory matching, license policy evaluation and any PHP code checks performed. Use the findings and evidence to decide follow-up actions.','本報告書は、脆弱性情報との照合、ライセンスポリシー評価、実施したPHPコード検査の結果をまとめたものです。指摘と根拠を参照し、対応方針を決定してください。'), null, ['spaceBefore'=>600]);
             $s = $word->addSection($page + ['breakType'=>'nextPage']);
-        } else { $s->addTitle($this->t('Software Security Assessment Report','ソフトウェアセキュリティ評価報告書'),0); $s->addText($r['customer'].' | '.$r['target'].' | '.$r['createdAt']); }
+        } else { $s->addTitle($title ?? $this->t('Software Security Assessment Report','ソフトウェアセキュリティ評価報告書'),0); $s->addText($r['customer'].' | '.$r['target'].' | '.$r['createdAt']); }
         $s->addFooter()->addPreserveText('SecuLens | '.self::reportId($r).' | {PAGE} / {NUMPAGES}', ['size'=>8,'color'=>'000000'], ['alignment'=>'right']);
         $s->addTitle($this->t('1 Assessment Summary','1 検査結果の要約'), 1);
         $vulns = array_values(array_filter($findings, static fn(array $f): bool => $f['category'] === 'vulnerability'));
         $unassessed = count(array_filter($r['checks'], static fn(array $c): bool => $c['status'] === 'unassessed'));
         $urgent = count(array_filter($vulns, static fn(array $f): bool => in_array($f['severity']['level'] ?? 'unknown', ['critical','high'], true)));
         $s->addText($this->t('Assessed '.count($r['sbom']['components'])." components with ".count($vulns)." vulnerability findings. $unassessed components have incomplete vulnerability assessments. Counts consolidate advisory aliases per component.", '構成部品'.count($r['sbom']['components']).'件を照合し、'.count($vulns)."件の脆弱性指摘を検出しました。脆弱性照合が未判定の構成部品は{$unassessed}件です。件数は同一部品内の別名IDを統合した値です。"));
+        if ($introduction !== null && !$customer) { $s->addText($introduction); }
         $s->addText($this->t("$urgent findings are Critical or High. Review available fixes and deployment context first. Unrated findings also require severity review.","重大または高の指摘は{$urgent}件です。優先して修正情報と利用状況を確認してください。未評価の指摘も重要度の確認が必要です。"));
+        if ($introduction !== null && $customer) { $s->addText($introduction); }
         $rows = [[$this->t('Severity','重要度'),$this->t('Count','件数'),$this->t('Review guidance','確認方針')]]; $marks = [];
         foreach (Severity::LEVELS as $level) {
             $rows[] = [self::PALETTE[$level][$this->ja ? 1 : 0],(string) count(array_filter($vulns, static fn(array $f): bool => ($f['severity']['level'] ?? 'unknown') === $level)),in_array($level,['critical','high'],true) ? $this->t('Prioritize fixes and impact review','優先して修正情報と影響を確認') : $this->t('Review evidence and plan follow-up','根拠と対応方針を確認')];
@@ -137,26 +145,33 @@ final class WordReport
                 $s->addText($this->ja ? "適用除外 {$w['expires']}まで | 承認者 {$w['approvedBy']} | {$w['justification']} | {$w['source']}" : "Waived until {$w['expires']} | approved by {$w['approvedBy']} | {$w['justification']} | {$w['source']}",null,['keepNext'=>true]);
             }
             $s->addText($this->t('Evidence','根拠').'  '.$f['evidence'],null,['keepNext'=>true]);
-            $s->addText($this->t('Recommendation','推奨対応').'  '.$this->local($f['recommendation']));
+            $action = $this->ja && isset($f['remediation']) ? $f['remediation']['upgradeTo'].'以降へ更新し（使用したDBでこれらのアドバイザリに該当しない最小のバージョン）、更新後の動作を検証してください。' : $this->local($f['recommendation']);
+            $s->addText($this->t('Recommendation','推奨対応').'  '.$action);
+            foreach ($f['notes'] ?? [] as $n) { $s->addText($this->t('Reviewer note','レビュアーノート').' '.$n['author'].': '.$n['text']); }
             foreach ($f['references'] ?? [] as $url) {
                 if (filter_var($url, FILTER_VALIDATE_URL) && in_array(strtolower(parse_url($url, PHP_URL_SCHEME) ?? ''), ['http','https'], true)) { $s->addLink($url,$url,['color'=>'0563C1','size'=>9]); }
                 else { $s->addText($url,['size'=>9]); }
             }
         }
-        if ($customer) { $s->addText($this->t('4 Component Assessment Coverage','4 構成部品の評価状況'),['size'=>14,'bold'=>true,'color'=>'000000'],'SectionHeading'); }
-        else { $s->addTitle($this->t('4 Component Assessment Coverage','4 構成部品の評価状況'),1); }
-        $rows = [[$this->t('Component','構成部品'),$this->t('Version','バージョン'),$this->t('Assessment','照合結果'),$this->t('Licenses','ライセンス')]];
-        foreach ($r['sbom']['components'] as $c) {
-            $check = array_values(array_filter($r['checks'], static fn(array $check): bool => $check['componentId'] === $c['id']))[0] ?? [];
-            $rows[] = [$c['name'],$c['version'] ?? 'unknown',$this->status($check['status'] ?? 'unassessed'),implode('; ',$c['licenses']) ?: $this->t('Unknown','不明')];
+        if (!$includeComponents) {
+            if ($customer) { $s->addPageBreak(); }
+        } else {
+            if ($customer) { $s->addText($this->t('4 Component Assessment Coverage','4 構成部品の評価状況'),['size'=>14,'bold'=>true,'color'=>'000000'],'SectionHeading'); }
+            else { $s->addTitle($this->t('4 Component Assessment Coverage','4 構成部品の評価状況'),1); }
+            $rows = [[$this->t('Component','構成部品'),$this->t('Version','バージョン'),$this->t('Assessment','照合結果'),$this->t('Licenses','ライセンス')]];
+            foreach ($r['sbom']['components'] as $c) {
+                $check = array_values(array_filter($r['checks'], static fn(array $check): bool => $check['componentId'] === $c['id']))[0] ?? [];
+                $rows[] = [$c['name'],$c['version'] ?? 'unknown',$this->status($check['status'] ?? 'unassessed'),implode('; ',$c['licenses']) ?: $this->t('Unknown','不明')];
+            }
+            $this->table($s,$rows,[65,25,30,50]);
         }
-        $this->table($s,$rows,[65,25,30,50]);
-        $s->addTitle($this->t('5 Evidence and Limitations','5 検査の根拠と制約'),1);
+        $s->addTitle($includeComponents ? $this->t('5 Evidence and Limitations','5 検査の根拠と制約') : $this->t('4 Evidence and Limitations','4 検査の根拠と制約'),1);
         if (isset($r['sourceAnalysis'])) { $s->addText($this->t('Source analysis','コード検査').' '.$r['sourceAnalysis']['language'].' | '.$r['sourceAnalysis']['target']); }
         else { $s->addText($this->t('Source analysis was not performed.','コード検査は実施していません。')); }
         $s->addText($this->t('Full severity metadata and references are preserved in the accompanying JSON report.','重要度の原データと全参照先は同梱のJSON報告書に保存しています。'));
         foreach ([$r['sbom']['format'].' '.$r['sbom']['version'],'DB '.$r['database']['source'],'SBOM SHA256 '.$r['sbomSha256'],'DB SHA256 '.$r['database']['sha256']] as $text) { $s->addText($text,['size'=>9]); }
         foreach ([...$r['limitations'],...$r['sbom']['warnings']] as $text) { $s->addText($this->local($text)); }
+        if (($options['closing'] ?? '') !== '') { $s->addText($options['closing']); }
         IOFactory::createWriter($word,'Word2007')->save($path);
         if ($this->ja) { FontEmbedder::embed($path); }
     }

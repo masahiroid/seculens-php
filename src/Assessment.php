@@ -4,7 +4,7 @@ namespace SecuLens;
 
 final class Assessment
 {
-    public const VERSION = '1.8.0';
+    public const VERSION = '1.9.0';
     public const LIMITATIONS = [
         'No match means no matching record in the supplied database snapshot, not absence of vulnerabilities.',
         'License policy checks are not a legal compliance determination.',
@@ -13,12 +13,14 @@ final class Assessment
         'SBOM content and package identifiers are supplied by the generating tool.',
         'Packagist matching follows Composer version normalization (up to four numeric parts and dev/alpha/beta/RC/stable/patch stability); branch versions such as dev-main or 1.x-dev are unassessed.',
     ];
+    /** Internal key carrying the matched OSV records of a vulnerability finding until consolidation. */
+    private const RECORDS = "\0records";
     public static function scan(string $sbomText, array $records, array $options = []): array
     {
         $sbom = Sbom::parse(Json::decode($sbomText)); Database::validate($records);
         $policy = Licenses::validatePolicy($options['policy'] ?? []);
         $report = [
-            'schemaVersion'=>'1.3','tool'=>['name'=>'SecuLens','version'=>self::VERSION],
+            'schemaVersion'=>'1.4','tool'=>['name'=>'SecuLens','version'=>self::VERSION],
             'createdAt'=>$options['createdAt'] ?? (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.v\Z'),
             'customer'=>$options['customer'] ?? 'Customer','target'=>$options['target'] ?? 'SBOM',
             'sbomSha256'=>hash('sha256', $sbomText),
@@ -44,17 +46,17 @@ final class Assessment
                     continue;
                 }
                 $matched = true;
-                $report['findings'][] = ['category'=>'vulnerability','ruleId'=>$r['id'],'subject'=>$c['id'],'status'=>'affected','summary'=>$r['summary'] ?? $r['id'],'evidence'=>"{$c['ecosystem']}:{$c['name']}@{$c['version']}; matched against affected versions/ranges in {$r['id']}",'recommendation'=>'Review the advisory references for a fixed version and validate the upgrade.','severity'=>Severity::record($r, $c),'aliases'=>$r['aliases'] ?? [],'references'=>array_column($r['references'] ?? [], 'url')];
+                $report['findings'][] = ['category'=>'vulnerability','ruleId'=>$r['id'],'subject'=>$c['id'],'status'=>'affected','summary'=>$r['summary'] ?? $r['id'],'evidence'=>"{$c['ecosystem']}:{$c['name']}@{$c['version']}; matched against affected versions/ranges in {$r['id']}",'recommendation'=>'Review the advisory references for a fixed version and validate the upgrade.','severity'=>Severity::record($r, $c),'aliases'=>$r['aliases'] ?? [],'references'=>array_column($r['references'] ?? [], 'url'),self::RECORDS=>[$r]];
             }
             $check = ['componentId'=>$c['id'],'status'=>$uncertain ? 'unassessed' : ($matched ? 'matched' : 'no-match'),'recordsChecked'=>count($candidates)];
             if ($uncertain) { $check['reason'] = 'One or more candidate records require manual review'; }
             $report['checks'][] = $check;
         }
-        $report['findings'] = self::consolidate($report['findings']);
+        $report['findings'] = self::consolidate($report['findings'], $sbom['components']);
         if (array_key_exists('context', $policy)) { $report['findings'] = Priority::apply($report['findings'], $sbom['components'], $policy['context']); }
         return $report;
     }
-    private static function consolidate(array $findings): array
+    private static function consolidate(array $findings, array $components): array
     {
         $groups = [];
         foreach ($findings as $f) {
@@ -70,10 +72,22 @@ final class Assessment
                     $f['severity'] = Severity::merge($f['severity'], $g['severity']);
                     $f['references'] = array_values(array_unique([...$f['references'], ...$g['references']])); sort($f['references'], SORT_STRING);
                     $evidence = [$f['evidence'], $g['evidence']]; sort($evidence, SORT_STRING); $f['evidence'] = implode(' | ', $evidence);
+                    $f[self::RECORDS] = [...$f[self::RECORDS], ...$g[self::RECORDS]];
                     unset($groups[$i]); $changed = true;
                 }
             } while ($changed);
             $groups[] = $f;
+        }
+        foreach ($groups as $i => $f) {
+            if ($f['category'] !== 'vulnerability' || !array_key_exists(self::RECORDS, $f)) { continue; }
+            $component = array_values(array_filter($components, static fn(array $c): bool => $c['id'] === $f['subject']))[0] ?? null;
+            $upgradeTo = $component === null ? null : Remediation::upgradeTarget($component, $f[self::RECORDS]);
+            unset($f[self::RECORDS]);
+            if ($upgradeTo !== null) {
+                $f['remediation'] = ['upgradeTo'=>$upgradeTo];
+                $f['recommendation'] = "Upgrade to $upgradeTo or later, the lowest version not affected by these advisories in the supplied database, and validate the upgrade.";
+            }
+            $groups[$i] = $f;
         }
         $groups = array_values($groups);
         usort($groups, static fn(array $a, array $b): int => [$a['category'],$a['subject'],$a['ruleId']] <=> [$b['category'],$b['subject'],$b['ruleId']]);

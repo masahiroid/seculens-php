@@ -12,11 +12,13 @@ final class Validation
     {
         if ($kind === 'report') {
             $version = $data instanceof \stdClass ? ($data->schemaVersion ?? null) : null;
-            $name = in_array($version, ['1.1','1.2'], true) ? "report-$version.schema.json" : 'report-1.3.schema.json';
+            $name = in_array($version, ['1.1','1.2','1.3'], true) ? "report-$version.schema.json" : 'report-1.4.schema.json';
         }
         elseif ($kind === 'waivers') { $name = 'waivers-1.0.schema.json'; }
-        elseif ($kind === 'diff') { $name = 'diff-1.0.schema.json'; }
-        elseif ($kind !== 'sbom') { throw new \InvalidArgumentException('Kind must be sbom, report, waivers or diff'); }
+        elseif ($kind === 'diff') { $name = ($data instanceof \stdClass ? ($data->schemaVersion ?? null) : null) === '1.0' ? 'diff-1.0.schema.json' : 'diff-1.1.schema.json'; }
+        elseif ($kind === 'notes') { $name = 'notes-1.0.schema.json'; }
+        elseif ($kind === 'template') { $name = 'template-1.0.schema.json'; }
+        elseif ($kind !== 'sbom') { throw new \InvalidArgumentException('Kind must be sbom, report, waivers, diff, notes or template'); }
         elseif ($data instanceof \stdClass && ($data->bomFormat ?? null) === 'CycloneDX' && in_array($data->specVersion ?? null, ['1.4','1.5','1.6','1.7'], true)) {
             $name = 'bom-'.$data->specVersion.'.schema.json';
         } elseif ($data instanceof \stdClass && in_array($data->spdxVersion ?? null, ['SPDX-2.2','SPDX-2.3'], true)) {

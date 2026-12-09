@@ -51,7 +51,9 @@ final class DiffTest extends TestCase
         $diff = Diff::reports(['findings'=>[]] + $report, $report, '9.9.9');
         self::assertSame('9.9.9', $diff['tool']['version']);
         self::assertSame(count($report['findings']), $diff['summary']['new']);
+        self::assertSame('1.1', $diff['schemaVersion']);
         self::assertTrue(Validation::validate(self::objects($diff), 'diff')['valid']);
+        self::assertSame('diff-1.0.schema.json', Validation::validate(self::objects(['schemaVersion'=>'1.0'] + $diff), 'diff')['schema']);
         self::assertFalse(Validation::validate(self::objects(['summary'=>['new'=>1]] + $diff), 'diff')['valid']);
         $broken = $diff; unset($broken['entries'][0]['current']);
         self::assertFalse(Validation::validate(self::objects($broken), 'diff')['valid']);
