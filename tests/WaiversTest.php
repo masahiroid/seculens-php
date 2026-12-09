@@ -58,14 +58,14 @@ final class WaiversTest extends TestCase
             $result = Runner::scan($options);
             self::assertSame(0, $result['exitCode']);
             $report = json_decode(Json::read($directory.'/out/report.json'), false, 128, JSON_THROW_ON_ERROR);
-            self::assertSame('1.3', $report->schemaVersion);
+            self::assertSame('1.4', $report->schemaVersion);
             self::assertTrue(Validation::validate($report, 'report')['valid']);
             $vulnerability = array_values(array_filter($report->findings, static fn($f): bool => $f->category === 'vulnerability'))[0];
             self::assertSame('affected', $vulnerability->status);
             self::assertSame('waivers[0]', $vulnerability->waiver->source);
             $report->schemaVersion = '1.2';
             self::assertFalse(Validation::validate($report, 'report')['valid']);
-            foreach ($report->findings as $f) { unset($f->waiver); }
+            foreach ($report->findings as $f) { unset($f->waiver, $f->remediation); }
             self::assertTrue(Validation::validate($report, 'report')['valid']);
             file_put_contents($directory.'/waivers.json', json_encode(self::waiverFile('2000-01-01')));
             $expired = Runner::scan($options);

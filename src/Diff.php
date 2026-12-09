@@ -63,7 +63,7 @@ final class Diff
     /** Diffs two validated reports, evaluating carried waivers on the current report's date (UTC). */
     public static function reports(array $baseline, array $current, string $version = Assessment::VERSION): array
     {
-        return ['schemaVersion'=>'1.0', 'tool'=>['name'=>'SecuLens', 'version'=>$version], 'baseline'=>self::side($baseline), 'current'=>self::side($current)]
+        return ['schemaVersion'=>'1.1', 'tool'=>['name'=>'SecuLens', 'version'=>$version], 'baseline'=>self::side($baseline), 'current'=>self::side($current)]
             + self::findings($baseline['findings'], $current['findings'], substr($current['createdAt'], 0, 10));
     }
     /** Reads a report file, validates it against the report schema and returns it as arrays. */

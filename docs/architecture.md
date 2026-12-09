@@ -8,7 +8,7 @@ SecuLens for PHP is a separate implementation. It does not invoke the Python or 
 - `Licenses`: parsed expression trees and allow/deny/review policy decisions.
 - `Severity` / `Cvss4`: validated CVSS 3 base scores, CVSS 4.0 scores, database labels, applicable overrides and provenance.
 - `Priority`: customer-context ranking from the policy `context`, without changing severity.
-- `Assessment`: schema 1.3 report contract, hashes, component checks and alias consolidation.
+- `Assessment`: schema 1.4 report contract, hashes, component checks and alias consolidation.
 - `Validation`: offline JSON Schema validation against bundled SPDX/CycloneDX/report schemas in `schemas/`; never loads schemas named by input.
 - `Analysis`: PHP syntax trees and independent function complexity; no analyzed code execution.
 - `WordReport` / `FontEmbedder`: customer/standard reports and bundled Japanese font embedding.
@@ -31,4 +31,8 @@ Lockfile integrity (`package-lock.json`, `composer.lock`) runs on every scan wit
 
 ## Baseline diffs
 
-`seculens diff` reads two reports that pass report schema validation and compares their findings with a pure function, so the shared `diff.json` fixture checks pairing, change detection and waiver carry-over offline in all three implementations. Carried waivers are evaluated on the current report's date (UTC); the diff itself has no timestamp, so the same two reports always produce the same output. The output follows `schemas/diff-1.0.schema.json`.
+`seculens diff` reads two reports that pass report schema validation and compares their findings with a pure function, so the shared `diff.json` fixture checks pairing, change detection and waiver carry-over offline in all three implementations. Carried waivers are evaluated on the current report's date (UTC); the diff itself has no timestamp, so the same two reports always produce the same output. The output follows `schemas/diff-1.1.schema.json`.
+
+## Remediation, notes and templates
+
+The upgrade target of a vulnerability finding is computed by a pure function of the component and the OSV records merged into the finding: the lowest `fixed` event above the installed version that every record reports as not affected, using the same version comparison as matching. Reviewer notes are applied after waivers by a pure function, like waivers. The shared `remediation.json` and `notes.json` fixtures check both offline in all three implementations; `template.json` checks template validation. Templates affect only the Word report.
