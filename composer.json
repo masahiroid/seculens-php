@@ -1,6 +1,6 @@
 {
   "name": "masahiroid/seculens",
-  "description": "Native PHP SBOM vulnerability matching, license policies, AST review and customer Word reports",
+  "description": "Turn SPDX and CycloneDX SBOMs into English or Japanese Word reports: OSV vulnerability matching, license policy checks, PHP static analysis and JSON results with evidence",
   "type": "library",
   "license": "Apache-2.0",
   "keywords": [
@@ -8,8 +8,12 @@
     "sbom",
     "spdx",
     "cyclonedx",
+    "vulnerability",
     "osv",
+    "license",
     "docx",
+    "word-report",
+    "report",
     "static-analysis"
   ],
   "homepage": "https://github.com/masahiroid/seculens-php",
