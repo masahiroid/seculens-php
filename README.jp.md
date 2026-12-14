@@ -2,15 +2,40 @@
 
 [English](README.md) | [日本語](README.jp.md)
 
-SecuLensの独立したPHP実装です。SPDX／CycloneDX JSONのSBOMを読み込み、OSVの脆弱性情報とバージョンを照合します。SPDXライセンスポリシーの評価、PHPのAST解析、顧客提出用Word・JSONレポートの生成に対応します。Python、Node.js、Trivyの実行環境は不要です。
+SPDX・CycloneDX（JSON形式）のSBOMから、顧客への報告やチーム内レビューに使える日本語または英語のWordレポートを作成する、SecuLensの独立したPHP実装です。依存関係をOSVの脆弱性情報と照合し、SPDXライセンスポリシーの確認、PHPのAST解析を行い、判定根拠を含む結果をJSONでも出力します。Python、Node.js、Trivyの実行環境は不要です。
 
-**バージョン1.1.0。** 脆弱性の一致は指定データベースに基づく根拠、ASTの検出は確認候補です。完全なSAST、悪用可能性、法的な適合性の確定は行いません。[Python版](https://github.com/masahiroid/seculens-python)・[JS／TypeScript版](https://github.com/masahiroid/seculens)とJSONレポートの形式を揃えています。
+[![サンプルSBOMから生成した日本語Wordレポートの1ページ目](https://raw.githubusercontent.com/masahiroid/seculens/main/samples/preview-ja.png)](https://github.com/masahiroid/seculens/blob/main/samples/report-ja.docx)
+
+**インストール前に確認できるサンプル：** 入力SBOMはこのリポジトリの[`examples/cyclonedx.json`](https://github.com/masahiroid/seculens-php/blob/main/examples/cyclonedx.json)です。同じSBOMとnpm版同梱の合成脆弱性データから、架空の顧客名でnpm版が生成した[Wordレポート](https://github.com/masahiroid/seculens/blob/main/samples/report-ja.docx)と[JSON](https://github.com/masahiroid/seculens/blob/main/samples/report-ja.json)を確認できます。このリポジトリの`examples/database.json`は別の合成レコードのため、これを使うと検出結果が異なります。
+
+詳しい使い方：[Zennの実演記事](https://zenn.dev/masahiroid/articles/seculens-evidence-and-rescan)・[TIPの製品ページ](https://tip.co.jp/seculens/)・[npm版](https://github.com/masahiroid/seculens/blob/main/README.jp.md)。エディター上でSBOMを確認するなら[SBOM Vulnerability Scanner](https://marketplace.visualstudio.com/items?itemName=masahirocom.sbom-vulnerability-scanner)、CIや定期実行でレポートを作るならSecuLensが向いています。
+
+脆弱性の一致は指定データベースに基づく根拠、ASTの検出は確認候補です。完全なSAST、悪用可能性、法的な適合性の確定は行いません。
 
 ## インストール
 
 PHP 8.2以降、Composer 2、PHP拡張`curl`・`dom`・`mbstring`・`xml`・`zip`が必要です。依存ライブラリが必要とする拡張もComposerが確認します。
 
-Packagist登録前は、リポジトリから導入してください。
+[Packagist](https://packagist.org/packages/masahiroid/seculens)からプロジェクトに導入します。
+
+```sh
+composer require --dev masahiroid/seculens
+vendor/bin/seculens --help
+```
+
+CLI名は`seculens`、Composerのパッケージ名は必須のベンダー名を含む`masahiroid/seculens`です。同梱のサンプルSBOMから日本語Wordレポートを作成するには、次のコマンドを実行します（説明用の合成データベースを使うため、ネットワークには接続しません）。
+
+```sh
+vendor/bin/seculens scan vendor/masahiroid/seculens/examples/cyclonedx.json \
+  --db vendor/masahiroid/seculens/examples/database.json \
+  --policy vendor/masahiroid/seculens/examples/policy.json \
+  --customer "Sample Customer Inc." --target "Demo Storefront" \
+  --lang ja --report-style customer --output reports/sample
+```
+
+`reports/sample/report.docx`と`reports/sample/report.json`が作成されます。自分のSBOMを検査するときは`--db …`の代わりに`--fetch-osv`を指定します。この場合はネットワーク接続が必要で、パッケージ名とエコシステムを`api.osv.dev`へ送信します。
+
+ソースから使う場合は、リポジトリをクローンするか、[GitHub Releases](https://github.com/masahiroid/seculens-php/releases)のソースアーカイブを展開して（依存ライブラリは同梱していません）、次を実行します。
 
 ```sh
 git clone https://github.com/masahiroid/seculens-php.git
@@ -19,16 +44,7 @@ composer install --no-dev
 php bin/seculens
 ```
 
-[GitHub Releases](https://github.com/masahiroid/seculens-php/releases)のソースアーカイブを展開し、同じように`composer install --no-dev`を実行する方法も使えます。依存ライブラリはアーカイブに同梱していません。
-
-Packagist登録後に使う予定のコマンド：
-
-```sh
-composer require --dev masahiroid/seculens
-vendor/bin/seculens
-```
-
-この方法にはPackagistへの登録が必要です。CLI名は`seculens`、Composerのパッケージ名は必須のベンダー名を含む`masahiroid/seculens`です。[公開手順](docs/publishing.md)も参照してください。
+ソースから使う場合は、このREADMEの`seculens`を`php bin/seculens`に読み替えてください。
 
 ## 対話ウィザード
 
