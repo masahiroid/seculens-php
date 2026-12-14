@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.1
 
 - Docs: README and README.jp open with what SecuLens produces (Word and JSON reports from SPDX and CycloneDX SBOMs), a sample report preview, a quick start from the bundled sample SBOM and links to the other implementations, the Zenn walkthrough and the TIP product page. Package description and keywords mention SPDX, CycloneDX, SBOM, OSV and Word reports. Installation now starts from Packagist (`composer require --dev masahiroid/seculens`) instead of describing registration as pending.
 
