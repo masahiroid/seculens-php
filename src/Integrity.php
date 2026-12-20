@@ -6,6 +6,7 @@ namespace SecuLens;
 final class Integrity
 {
     public const COOL_OFF_MAX_DAYS = 3650;
+    public const COOL_OFF_LIMITATION = 'Release dates could not be retrieved for some npm, PyPI or Packagist components; those components were not checked against the cool-off period.';
     private const COOL_OFF_ECOSYSTEMS = ['npm', 'PyPI', 'Packagist'];
     private const TIMESTAMP = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/i';
     private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
@@ -181,6 +182,29 @@ final class Integrity
     }
 
     /** Flags npm, PyPI and Packagist releases younger than $minDays. */
+    /** Subjects (name@version) of cool-off targets with no usable release timestamp. */
+    public static function coolOffUnverified(array $components, array $published): array
+    {
+        $unverified = [];
+        foreach (self::coolOffTargets($components) as $c) {
+            $subject = $c['name'].'@'.$c['version'];
+            $timeStr = $published[$c['ecosystem']][$subject] ?? null;
+            if (!is_string($timeStr) || self::timestampMs($timeStr) === null) { $unverified[] = $subject; }
+        }
+        return $unverified;
+    }
+
+    /** Cool-off findings plus the subjects whose release date could not be checked. */
+    public static function assessPackageCoolOff(array $components, int $minDays = 7, ?\DateTimeInterface $now = null, ?callable $lookup = null): array
+    {
+        $lookup ??= self::fetchReleaseDates(...);
+        $published = $lookup($components);
+        return [
+            'findings' => self::coolOffFindings($components, $published, $minDays, $now ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'))),
+            'unverified' => self::coolOffUnverified($components, $published),
+        ];
+    }
+
     public static function checkPackageCoolOff(array $components, int $minDays = 7, ?\DateTimeInterface $now = null, ?callable $lookup = null): array
     {
         $lookup ??= self::fetchReleaseDates(...);

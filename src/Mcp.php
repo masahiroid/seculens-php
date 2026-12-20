@@ -4,6 +4,9 @@ namespace SecuLens;
 
 final class Mcp
 {
+    /** @internal Test hook: replaces the registry lookup for cool-off checks. */
+    public static ?\Closure $releaseDates = null;
+
     public const TOOLS = [
         [
             'name' => 'seculens_scan',
@@ -98,7 +101,7 @@ final class Mcp
                 'result' => [
                     'protocolVersion' => '2024-11-05',
                     'capabilities' => ['tools' => new \stdClass()],
-                    'serverInfo' => ['name' => 'seculens-php', 'version' => '1.9.1'],
+                    'serverInfo' => ['name' => 'seculens-php', 'version' => '1.9.2'],
                 ],
             ];
         }
@@ -149,7 +152,11 @@ final class Mcp
                     ]);
                     $lockfileDir = !empty($args['lockfileDir']) ? (string)$args['lockfileDir'] : dirname((string)$args['sbomPath']);
                     array_push($report['findings'], ...Integrity::checkLockfileIntegrity($lockfileDir, $sbom));
-                    if ($coolOff !== null) { array_push($report['findings'], ...Integrity::checkPackageCoolOff($sbom['components'], $coolOff)); }
+                    if ($coolOff !== null) {
+                        $assessed = Integrity::assessPackageCoolOff($sbom['components'], $coolOff, null, self::$releaseDates);
+                        array_push($report['findings'], ...$assessed['findings']);
+                        if ($assessed['unverified'] !== []) { $report['limitations'][] = Integrity::COOL_OFF_LIMITATION; }
+                    }
                     if ($waivers !== null) { $report['findings'] = Waivers::apply($report['findings'], $waivers['waivers'], substr($report['createdAt'], 0, 10)); }
                     if ($notes !== null) { $report['findings'] = Notes::apply($report['findings'], $notes['notes']); }
                     $counted = Waivers::unwaived($report['findings']);
@@ -164,6 +171,7 @@ final class Mcp
                             'deniedLicenses' => $denied,
                         ],
                         'findings' => $report['findings'],
+                        'limitations' => $report['limitations'],
                     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
                 } elseif ($name === 'seculens_analyze') {
                     $res = Analysis::scan($args['directory']);

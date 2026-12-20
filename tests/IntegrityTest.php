@@ -133,6 +133,23 @@ final class IntegrityTest extends TestCase
         }
     }
 
+    public function testSharedCoolOffUnverifiedFixture(): void
+    {
+        $f = self::shared()['coolOff'];
+        self::assertSame($f['expectedUnverified'], Integrity::coolOffUnverified($f['components'], $f['published']));
+    }
+
+    public function testAssessPackageCoolOffReturnsFindingsAndUnverified(): void
+    {
+        $f = self::shared()['coolOff'];
+        $now = new \DateTimeImmutable($f['now']);
+        self::assertSame(['findings' => $f['expected'], 'unverified' => $f['expectedUnverified']], Integrity::assessPackageCoolOff($f['components'], $f['minDays'], $now, static fn(): array => $f['published']));
+        $empty = Integrity::assessPackageCoolOff($f['components'], $f['minDays'], $now, static fn(): array => []);
+        self::assertSame([], $empty['findings']);
+        self::assertSame(['fresh@1.0.0', '@scope/fresh@2.0.0', 'edge@1.0.0', 'almost@1.0.0', 'future@1.0.0', 'unknown@1.0.0', 'naive@1.0.0', 'bad@1.0.0', 'requests@2.40.0', 'acme/lib@1.2.0'], $empty['unverified']);
+        self::assertStringContainsString('could not be retrieved', Integrity::COOL_OFF_LIMITATION);
+    }
+
     public function testCheckPackageCoolOffUsesInjectedLookup(): void
     {
         $f = self::shared()['coolOff']; $seen = [];

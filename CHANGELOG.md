@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.2
+
+- Fix: `--cool-off` no longer passes silently when a release date cannot be retrieved. The report adds a coverage limitation (translated in the Japanese Word report) whenever any npm, PyPI or Packagist component could not be checked. MCP `seculens_scan` does the same and now returns the report's `limitations`.
+- Add `Integrity::assessPackageCoolOff`, `Integrity::coolOffUnverified` and `Integrity::COOL_OFF_LIMITATION`; `checkPackageCoolOff` is unchanged. The shared `supply-chain.json` fixture gains `expectedUnverified`.
+- Dependencies: nikic/php-parser 5.10.0, opis/json-schema 2.6.3, symfony/console and symfony/process 7.4.24, phpunit 11.5.58. No known vulnerabilities in runtime or development dependencies.
+
 ## 1.9.1
 
 - Docs: README and README.jp open with what SecuLens produces (Word and JSON reports from SPDX and CycloneDX SBOMs), a sample report preview, a quick start from the bundled sample SBOM and links to the other implementations, the Zenn walkthrough and the TIP product page. Package description and keywords mention SPDX, CycloneDX, SBOM, OSV and Word reports. Installation now starts from Packagist (`composer require --dev masahiroid/seculens`) instead of describing registration as pending.

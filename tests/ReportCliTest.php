@@ -49,6 +49,14 @@ final class ReportCliTest extends TestCase
         $rules=array_column($result['report']['findings'],'ruleId','subject');
         self::assertSame('SC-INSECURE-REGISTRY-URL',$rules['acme/http'] ?? null);
         self::assertSame('SC-PACKAGE-AGE-UNVERIFIED',$rules[$component['name'].'@'.$component['version']] ?? null);
+        self::assertContains(\SecuLens\Integrity::COOL_OFF_LIMITATION,$result['report']['limitations']);
+        $offline=Runner::scan(['sbom'=>$o['sbom'],'db'=>$o['db'],'output'=>$this->directory.'/offline','cool-off'=>'7','release-dates'=>static fn(): array=>[]]);
+        self::assertContains(\SecuLens\Integrity::COOL_OFF_LIMITATION,$offline['report']['limitations']);
+        self::assertNotContains('SC-PACKAGE-AGE-UNVERIFIED',array_column($offline['report']['findings'],'ruleId'));
+        $all=[];
+        foreach ($offline['report']['sbom']['components'] as $c) { $all[$c['ecosystem']][$c['name'].'@'.$c['version']]=gmdate('Y-m-d\TH:i:s\Z',time()-86400*30); }
+        $verified=Runner::scan(['sbom'=>$o['sbom'],'db'=>$o['db'],'output'=>$this->directory.'/verified','cool-off'=>'7','release-dates'=>static fn(): array=>$all]);
+        self::assertNotContains(\SecuLens\Integrity::COOL_OFF_LIMITATION,$verified['report']['limitations']);
     }
     public function testCliRejectsInvalidCoolOffBeforeWritingReports(): void
     {

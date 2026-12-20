@@ -102,6 +102,10 @@ final class McpTest extends TestCase
             $ok = $call([]);
             self::assertFalse($ok['result']['isError']);
             self::assertContains('SC-INSECURE-REGISTRY-URL', array_column(json_decode($ok['result']['content'][0]['text'], true)['findings'], 'ruleId'));
+            self::assertNotEmpty(json_decode($ok['result']['content'][0]['text'], true)['limitations']);
+            Mcp::$releaseDates = static fn(): array => [];
+            try { $offline = json_decode($call(['coolOffDays' => 7])['result']['content'][0]['text'], true); } finally { Mcp::$releaseDates = null; }
+            self::assertContains(\SecuLens\Integrity::COOL_OFF_LIMITATION, $offline['limitations']);
             foreach ([0, 1.5, 'x'] as $days) {
                 $bad = $call(['coolOffDays' => $days]);
                 self::assertTrue($bad['result']['isError']);

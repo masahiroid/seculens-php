@@ -29,7 +29,11 @@ final class Runner
         }
         $lockfiles = !empty($options['source']) ? $options['source'] : dirname($options['sbom']);
         array_push($report['findings'], ...Integrity::checkLockfileIntegrity($lockfiles, $sbom));
-        if ($coolOff !== null) { array_push($report['findings'], ...Integrity::checkPackageCoolOff($sbom['components'], $coolOff, null, $options['release-dates'] ?? null)); }
+        if ($coolOff !== null) {
+            $assessed = Integrity::assessPackageCoolOff($sbom['components'], $coolOff, null, $options['release-dates'] ?? null);
+            array_push($report['findings'], ...$assessed['findings']);
+            if ($assessed['unverified'] !== []) { $report['limitations'][] = Integrity::COOL_OFF_LIMITATION; }
+        }
         if ($waivers !== null) {
             $report['findings'] = Waivers::apply($report['findings'], $waivers['waivers'], substr($report['createdAt'], 0, 10));
             $report['limitations'][] = Waivers::LIMITATION;
