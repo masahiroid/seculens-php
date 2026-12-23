@@ -101,7 +101,7 @@ final class Mcp
                 'result' => [
                     'protocolVersion' => '2024-11-05',
                     'capabilities' => ['tools' => new \stdClass()],
-                    'serverInfo' => ['name' => 'seculens-php', 'version' => '1.9.2'],
+                    'serverInfo' => ['name' => 'seculens-php', 'version' => '1.10.0'],
                 ],
             ];
         }

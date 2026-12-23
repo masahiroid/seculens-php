@@ -258,7 +258,9 @@ seculens diff baseline/report.json reports/report.json -o diff.json --fail-on-ne
 - `query`／`exec`メソッドへ渡す連結・補間された文字列。呼び出し先の型は解決しません。
 - 循環的複雑度が10を超える関数、制御構造のネストが4を超える関数。論理演算、null合体、case、matchの分岐、三項演算も複雑度に加算します。入れ子の関数は個別に測定します。
 
-関数のインポートは構文から識別します。名前空間のフォールバック、同名のローカル関数、変数による呼び出し、データフロー、呼び出し先の型は完全には解決しません。未検出や手動確認が必要な候補があり得ます。セキュリティに関係しないハッシュ用途まで危険と断定しません。構文エラーや、明示的に指定したソースにPHPファイルがない場合は解析範囲の不足です。vendor、依存関係・ビルドフォルダー、シンボリックリンクはスキップします。
+データフロールール（`PHP-TAINT-*`）は、1つの関数内（またはファイルのトップレベル）でユーザー入力をソースの記述順に追跡します。ソースは`$_GET`、`$_POST`、`$_REQUEST`、`$_COOKIE`、`$_FILES`、`file_get_contents('php://input')`です。代入、`list()`／`[...]`への代入、`.=`などの複合代入、`foreach`の変数、文字列連結、変数展開、関数呼び出しを通じて汚染が伝わり、再代入、`(int)`／`(float)`／`(bool)`キャスト、`intval`、`floatval`、`boolval`、`escapeshellarg`、`escapeshellcmd`、`htmlspecialchars`、`htmlentities`、`strip_tags`、`basename`、`urlencode`、`rawurlencode`、`filter_var`、`quote`／`real_escape_string`メソッドを通すと解除されます。シンクは`eval`とinclude／require（`PHP-TAINT-CODE`）、シェル実行関数とバッククォート（`PHP-TAINT-COMMAND`）、`query`・`exec`・`prepare`呼び出しの第1引数と`mysqli_query`・`mysqli_multi_query`・`pg_query`（`PHP-TAINT-SQL`）、`echo`と`print`（`PHP-TAINT-HTML`）、`file_get_contents`・`fopen`・`readfile`・`unlink`などファイル関数の第1引数（`PHP-TAINT-PATH`）、`unserialize`（`PHP-TAINT-DESERIALIZATION`）です。根拠には`source $_GET (line 3) -> sink system (line 5)`のようにソースとシンクの行を記録します。引数はソースとして扱わず、クロージャーとアロー関数は別のスコープです。分岐は条件を考慮せず記述順に読みます。
+
+関数のインポートは構文から識別します。名前空間のフォールバック、同名のローカル関数、変数による呼び出し、関数間のデータフロー、呼び出し先の型は完全には解決しません。未検出や手動確認が必要な候補があり得ます。セキュリティに関係しないハッシュ用途まで危険と断定しません。構文エラーや、明示的に指定したソースにPHPファイルがない場合は解析範囲の不足です。vendor、依存関係・ビルドフォルダー、シンボリックリンクはスキップします。
 
 ## 顧客提出用Wordレポート
 

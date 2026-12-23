@@ -11,13 +11,14 @@ SecuLens for PHP is a separate implementation. It does not invoke the Python or 
 - `Assessment`: schema 1.4 report contract, hashes, component checks and alias consolidation.
 - `Validation`: offline JSON Schema validation against bundled SPDX/CycloneDX/report schemas in `schemas/`; never loads schemas named by input.
 - `Analysis`: PHP syntax trees and independent function complexity; no analyzed code execution.
+- `Dataflow`: intraprocedural taint tracking from user input sources to sinks within a function or the file's top level; checked against the shared `dataflow.json` fixture.
 - `WordReport` / `FontEmbedder`: customer/standard reports and bundled Japanese font embedding.
 - `Runner`, `Cli`, `Wizard`: file output, console commands and explicit confirmation/EOF handling.
 - `Generator`: separately installed Syft, invoked as an argument array.
 
 All original SBOM/database text is retained. Report IDs include their hashes and the assessment time. Unsupported identities, invalid ranges, syntax errors and missing source coverage remain visible; a lack of matches is never presented as proof of safety.
 
-Composer versions follow Composer normalization and stability order (1.4.0); branch versions (`dev-main`, `1.x-dev`) remain unassessed. Branch alias resolution, interprocedural dataflow, framework-aware sources/sinks, source license discovery, and container/OS vulnerability matching are future work.
+Composer versions follow Composer normalization and stability order (1.4.0); branch versions (`dev-main`, `1.x-dev`) remain unassessed. Branch alias resolution, interprocedural dataflow, framework-aware sources/sinks (1.10.0 tracks flows within a function), source license discovery, and container/OS vulnerability matching are future work.
 
 Validation includes unit/integration tests, native Composer installation, actual Syft generation in both formats and bilingual report rendering. An external development check compared 1,451 version pairs and all 2,592 CVSS 3.1 base metric combinations with the independent Python implementation; shared sample assessment JSON agreed except tool version.
 

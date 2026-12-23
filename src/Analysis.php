@@ -44,7 +44,7 @@ final class Analysis
                 $nodes = $names->traverse($nodes);
                 $visitor = new ReviewVisitor($relative);
                 $traverser = new NodeTraverser(); $traverser->addVisitor($visitor); $traverser->traverse($nodes);
-                array_push($findings, ...$visitor->findings); $parsed++;
+                array_push($findings, ...$visitor->findings, ...Dataflow::findings($nodes, $relative)); $parsed++;
             } catch (Error $e) {
                 $findings[] = self::coverage($relative, 'PHP-SYNTAX', $e->getRawMessage(), max(1, $e->getStartLine()));
             }
